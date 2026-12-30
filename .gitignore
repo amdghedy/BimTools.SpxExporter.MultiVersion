@@ -1,14 +1,40 @@
-## Revit add-in standard ignores
+## Build output
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
 *.user
 *.suo
-.vs/
+*.userprefs
+*.cache
+*.vs/
+.vshistory/
 
-# Build intermediates
-obj/
+## Per-project NuGet packages
+*.nupkg
+*.snupkg
+.nuget/
 
-# Revit API stub DLLs (copied locally for build; not committed)
-RevitAPI/
+## IDE
+.idea/
+.vscode/
+*.swp
 
-# OS
+## OS
 Thumbs.db
 .DS_Store
+
+## Local build staging / release artifacts
+stage/
+release/
+artifacts/
+release-artifacts/
+
+## Reference files kept from upstream (not part of the build)
+_original.*.reference
+
+## Local Revit Addins staging (developer-only)
+Addins/
+*.spx
+*.nwc
+scripts/__pycache__/

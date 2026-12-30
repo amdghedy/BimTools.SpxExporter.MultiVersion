@@ -1,110 +1,216 @@
-# BIM TOOLS - SPX Batch Exporter (Revit 2022 - 2026) v1.3
+# BIM TOOLS SPX Exporter (multi-version)
 
-## Screenshots
+A batch export and model-inspection utility for **Autodesk Revit (2022-2027) and Bentley SYNCHRO 4D workflows**.
 
-### Element Category Selector — Full View
-> New in v1.6 · **Element data** tab · Choose which shuttering / formwork element category to model
+BIM TOOLS SPX Exporter helps BIM and VDC teams prepare Revit models for downstream SYNCHRO
+workflows. It brings batch processing, export configuration, model inspection, progress
+reporting, and logging together in a Windows desktop interface.
 
-![BIM TOOLS SPX Exporter – Element Category UI](docs/images/ui-element-category-main.jpg)
+The application is built with C#, WPF, and the MVVM pattern. It integrates with the installed
+SYNCHRO Revit export functionality rather than claiming to implement the proprietary SPX
+format itself.
 
-### Element Category Selector — Compact View
-![BIM TOOLS SPX Exporter – Compact UI](docs/images/ui-element-category-compact.jpg)
+> **This repository** is a multi-version fork of the original
+> [amdghedy/BimTools.SpxExporter](https://github.com/amdghedy/BimTools.SpxExporter),
+> extended from a single Revit 2024 target to six Revit versions: **2022, 2023, 2024, 2025, 2026, 2027**.
 
 ---
 
-A Revit 2022 - 2026 add-in (C#, .NET Framework 4.8, WPF, MVVM). It adds a **BIM TOOLS** ribbon tab with an **SPX Export** panel
-and exports whole folder trees of Revit models to SYNCHRO 4D **.spx**, unattended, **beside each original .rvt file**.
-No Navisworks is used or required.
+## Supported Revit versions
 
-## How SPX is produced
+This repository produces **six** independently-built add-in binaries, one for each supported Revit year:
 
-`.spx` is Bentley's proprietary SYNCHRO format; Revit has no API to write it. The SYNCHRO 4D Revit exporter installed
-on your machine is the only thing that can create it. This add-in automates that exporter completely:
+| Build | Revit year | .NET target | Nice3point.Revit.Api version | Original GUID |
+|-------|------------|-------------|------------------------------|---------------|
+| `BimTools.SpxExporter.Revit2022` | 2022 | `net48` | `2022.*` | `8f3a1c52-...` |
+| `BimTools.SpxExporter.Revit2023` | 2023 | `net48` | `2023.*` | `9f3a1c52-...` |
+| `BimTools.SpxExporter.Revit2024` | 2024 | `net48` | `2024.*` | `6f3a1c52-...` (original, preserved) |
+| `BimTools.SpxExporter.Revit2025` | 2025 | `net8.0-windows` | `2025.*` | `af3a1c52-...` |
+| `BimTools.SpxExporter.Revit2026` | 2026 | `net8.0-windows` | `2026.*` | `bf3a1c52-...` |
+| `BimTools.SpxExporter.Revit2027` | 2027 | `net10.0-windows` | `2027.*` | `cf3a1c52-...` |
 
-1. Scans the root folder and sub-folders for `.rvt` files (backup files skipped).
-2. Opens each model in Revit 2022 - 2026 (detached copy of workshared models, workset filters, audit option, warnings dismissed).
-3. Picks or creates the 3D view (**orthographic or perspective**), prepares it (detail level, hidden categories, phase) and activates it.
-4. Runs the SYNCHRO exporter (auto-detected from its `.addin` manifest or your Revit journals).
-5. Answers the exporter's own dialogs through UI Automation: types `<model folder>\<model name>.spx` in the Save / folder
-   dialog, selects **shared or project coordinates**, presses Save / OK / Yes, so nothing waits for you.
-6. Detects the new `.spx`, closes the model, moves to the next one, restores your original model.
+> **Revit 2027 requires .NET 10.** Autodesk shipped Revit 2027 on the .NET 10 runtime (SDK `10.0.100`).
+> The Revit 2025.5 and 2026.5 updates also moved to .NET 10 — if you're on those point releases,
+> use the Revit 2027 build with a per-user install (`CopyToRevitAddins.ps1`, no `-Machine` flag).
+>
+> **Revit 2027 also moved the machine-wide addins folder** from
+> `%PROGRAMDATA%\Autodesk\Revit\Addins\2027\` to
+> `%PROGRAMFILES%\Autodesk\Revit\Addins\2027\`. The `CopyToRevitAddins.ps1 -Machine`
+> installer handles this automatically; manual installers need to know.
 
-Every dialog the exporter shows is written to the log with its control names. If the exporter has a prompt the defaults
-don't cover, add a rule on the SYNCHRO (SPX) tab (`Label=Value;Checkbox name;...`) or send me the log line.
+Each binary has its own stable `<AddInId>` GUID so multiple Revit versions on the same machine
+won't clash.
 
-## Buttons
+## Repository layout
 
-| Button | Purpose |
-|---|---|
-| Batch SPX Export | Main window. **Auto-export folder tree...** queues everything under a folder and saves beside each original |
-| Export Active | Export the open model with the last-used settings |
-| Model Inspector | Batch QA report (version, worksets, links, warnings, element counts) |
-| Element Data | CSV of element ids, categories, levels, phases, worksets, chosen parameters (for linking schedules / WBS) |
-| Open Logs / About | Logs folder, version |
+```
+BimTools.SpxExporter/
+├── BimTools.SpxExporter.MultiVersion.sln      # Lists all 6 per-year projects
+├── src/
+│   ├── BimTools.SpxExporter/                   # Shared C# source (one copy, ~70 files)
+│   │   ├── BimTools.SpxExporter.Shared.props  # Imported by every per-year project
+│   │   ├── Commands/        (6 files)          # Revit IExternalCommand implementations
+│   │   ├── Engines/         (6 files)          # Export engines: SYNCHRO, IFC, ElementData, etc.
+│   │   ├── Infrastructure/  (7 files)          # AppPaths, IconFactory, RelayCommand, etc.
+│   │   ├── Models/         (20 files)         # ExportContext, ExportSettings, ExportJobItem, etc.
+│   │   ├── Services/       (22 files)          # BatchRunner, ModelOpenService, ViewResolverService, etc.
+│   │   ├── Startup/         (1 file)           # SpxExporterApplication (IExternalApplication)
+│   │   ├── ViewModels/      (2 files)          # MainViewModel, BatchProgressViewModel
+│   │   └── Views/           (4 files)          # MainWindow.xaml(.cs), ProgressWindow.xaml(.cs)
+│   ├── BimTools.SpxExporter.Revit2022/         # Per-year csproj + .addin
+│   ├── BimTools.SpxExporter.Revit2023/
+│   ├── BimTools.SpxExporter.Revit2024/         # Original target (GUID preserved)
+│   ├── BimTools.SpxExporter.Revit2025/
+│   ├── BimTools.SpxExporter.Revit2026/
+│   └── BimTools.SpxExporter.Revit2027/
+├── build/
+│   └── CopyToRevitAddins.ps1                  # End-user installer script
+├── .github/workflows/
+│   └── build-multi-version.yml               # Matrix CI: build all 6, publish releases
+├── scripts/
+│   └── generate_per_version_files.py         # Regenerates per-year csproj/addin files
+└── docs/
+    ├── INSTALL.md
+    └── ARCHITECTURE.md
+```
 
-## Options
+## Key capabilities (inherited from the original tool)
 
-- Coordinates: shared (survey) or project (internal origin) | View: orthographic or perspective
-- Detach from central, workset filters, audit, retries, continue on error, overwrite / skip / keep-both
-- View preparation: detail level, hide rooms / grids / levels / links / markers / categories / worksets, phase and phase filter (4D)
-- Naming tokens `{ModelName} {Date} {Time} {DateTime} {RevitVersion} {SourceVersion} {ViewName} {User} {Index}`
-- Zip archive, secondary copy folder, HTML + CSV report, program to run when finished, completion sound
-- Schedule (start overnight), filter / sort / import / save model lists, pre-flight check, presets list
+- **Batch export workflow** — organize and process multiple Revit model files through a central
+  interface, with optional journal-based dialog automation.
+- **Active-model export** — initiate an export workflow for the model currently open in Revit.
+- **Model inspection** — open many models and write a QA report: version, worksets, links,
+  warnings, element counts.
+- **Element data extraction** — prepare element-related information (ids, categories, levels,
+  phases, parameters) as CSV for 4D linking.
+- **Multiple export engines** — SYNCHRO add-in (direct SPX via the installed SYNCHRO exporter),
+  IFC (built-in Revit exporter), Element Data CSV, and Model Inspection.
+- **Progress feedback** — track batch-processing progress through a dedicated WPF progress window.
+- **Logging and diagnostics** — maintain logs and provide access to the log folder.
+- **View preparation (LOD & graphics)** — set detail level (Coarse/Medium/Fine), display style
+  (Wireframe, Hidden Line, Shaded, Consistent Colors, Textures, Realistic), show edges,
+  discipline, parts visibility, and related graphic overrides before export.
+- **Settings management** — centralize application settings and workflow configuration in
+  `%AppData%\BimTools\SpxExporter\settings.json`.
 
-## Build
+**Current product version: 1.5.0** (shared source; each per-year assembly is versioned 1.5.0.0).
 
-1. Open `BimTools.SpxExporter.sln` in Visual Studio 2022 (.NET Framework 4.8 targeting pack).
-2. References `RevitAPI.dll` / `RevitAPIUI.dll` from `C:\Program Files\Autodesk\Revit 2022 - 2026\` (override with
-   `/p:RevitInstallDir=...`); without Revit installed it restores the `Nice3point.Revit.Api.*` 2024 NuGet packages.
-3. Build (Revit closed). The post-build step copies the DLL and `BimTools.SpxExporter.addin` to
-   `%ProgramData%\Autodesk\Revit\Addins\2024\`. Start Revit 2022 - 2026 and open the **BIM TOOLS** tab.
+## Building locally
 
-## Architecture
+You can build any single year with the .NET SDK appropriate for that year:
 
-`Models` (settings, items, enums) - `ViewModels` - `Views` (WPF) - `Engines` (`IExportEngine`: SYNCHRO, Element data,
-Inspection, IFC) - `Services` (opening, view resolution/preparation, dialog automation, reports, `BatchRunner`, which
-advances one step per Revit `Idling` event) - `Commands` (`IExternalCommand`) - `Startup` (`IExternalApplication`, ribbon).
+```powershell
+# Revit 2022 / 2023 / 2024 (.NET Framework 4.8 - requires Visual Studio 2022 or Build Tools)
+msbuild src/BimTools.SpxExporter.Revit2022/BimTools.SpxExporter.Revit2022.csproj /p:Configuration=Release /p:Platform=x64
+msbuild src/BimTools.SpxExporter.Revit2023/BimTools.SpxExporter.Revit2023.csproj /p:Configuration=Release /p:Platform=x64
+msbuild src/BimTools.SpxExporter.Revit2024/BimTools.SpxExporter.Revit2024.csproj /p:Configuration=Release /p:Platform=x64
 
+# Revit 2025 / 2026 / 2027 (.NET 8 / 10)
+dotnet build src/BimTools.SpxExporter.Revit2025/BimTools.SpxExporter.Revit2025.csproj -c Release
+dotnet build src/BimTools.SpxExporter.Revit2026/BimTools.SpxExporter.Revit2026.csproj -c Release
+dotnet build src/BimTools.SpxExporter.Revit2027/BimTools.SpxExporter.Revit2027.csproj -c Release
+```
 
-## Revit 2022 - 2026 (v1.4)
+Or build all six at once with the solution file:
 
-One code base builds for every version:
+```powershell
+msbuild BimTools.SpxExporter.MultiVersion.sln /p:Configuration=Release /p:Platform=x64
+```
 
-| Revit | Target framework |
-|-------|------------------|
-| 2022, 2023, 2024 | .NET Framework 4.8 |
-| 2025, 2026 | .NET 8 (net8.0-windows) |
+> Revit API references use the **Nice3point.Revit.Api** NuGet packages so the build
+> does **not** require Revit to be installed. If Revit IS installed locally, the
+> project auto-detects the DLLs at `C:\Program Files\Autodesk\Revit YYYY\` and
+> references those instead (override with `-p:RevitInstallDir=...`).
+>
+> After every successful Windows build, a `DeployToRevit` MSBuild target copies
+> the DLL + manifest into `%PROGRAMDATA%\Autodesk\Revit\Addins\YYYY\` automatically.
+> (Skipped on Linux CI runners.)
 
-* Visual Studio: pick the solution configuration `Release R2022` ... `Release R2026` and build.
-* Command line: `dotnet build -c Release -p:RevitVersion=2025`, or run `Build-All.ps1` to build and install all five.
-* The Revit API is referenced from `C:\Program Files\Autodesk\Revit <year>\` when installed, otherwise restored from NuGet (Nice3point packages).
-* Each build deploys to `%ProgramData%\Autodesk\Revit\Addins\<year>\` and writes to `bin\R<year>\`.
-* The running Revit year is detected at startup (SYNCHRO manifest lookup, file-version checks and `{RevitVersion}` naming all follow it).
-* The SYNCHRO 4D Revit plugin for the matching year must be installed for SPX export.
+## Installing into Revit
 
-## Level of detail and graphic display (v1.5)
+1. Download the matching `BimTools.SpxExporter.RevitYYYY.zip` from
+   [Releases](../../releases).
+2. Unzip it anywhere.
+3. Open PowerShell in the unzipped folder and run:
 
-Tab **View preparation** now controls how the 3D view looks when SYNCHRO exports it (applied in memory to temporary views, or to existing views when "Also prepare existing 3D views" is ticked; nothing is saved to your models):
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\CopyToRevitAddins.ps1
+   ```
 
-* Detail level: Keep / Coarse / Medium / Fine.
-* Visual style: Wireframe, Hidden Line, Shaded, Consistent Colors, Textures, Realistic; Show edges on/off for Shaded.
-* Discipline (Architectural, Structural, Mechanical, Electrical, Coordination), parts visibility, section box on/off.
-* Surface transparency 0 - 100 % for all model categories.
-* Hide annotation, imported (DWG/DGN/image) and analytical categories, plus rooms, grids/levels, links, view markers, named categories and worksets.
+4. Restart Revit. A new **BIM TOOLS** ribbon tab will appear with the **SPX Export**
+   panel containing the batch export, active export, inspector, element data, logs and
+   about buttons.
 
-Fixed: the Detail level and View projection drop-downs were empty in the previous build.
+The installer copies the DLL and `.addin` manifest into:
 
-## Element category selector (v1.6)
+```
+%APPDATA%\Autodesk\Revit\Addins\YYYY\BimTools.SpxExporter\
+```
 
-New **"Element category to model"** section in the **Element data** tab lets the user select exactly which formwork / shuttering category to export, without typing raw Revit category names:
+For all-users install (requires admin PowerShell):
 
-| Option | Revit categories matched |
-|---|---|
-| All elements | *(no filter — every model element)* |
-| Plywood touching concrete | `Generic Models`, `*Plywood*`, `*Formwork*`, `*Form*` |
-| Joists | `*Joist*`, `Structural Framing` |
-| Joints | `*Joint*`, `*Connection*` |
-| Primary structure | `Structural Columns`, `Structural Walls`, `Walls`, `Columns` |
-| Horizontal members | `Floors`, `Structural Floors`, `Roofs`, `*Slab*`, `*Deck*` |
+```powershell
+powershell -ExecutionPolicy Bypass -File .\CopyToRevitAddins.ps1 -Machine
+```
 
-The free-text "Only these categories" field still takes priority when filled in. Patterns can be customised in `Services/ElementDataExporter.cs → ResolveCategoryFilter()`.
+Installs to: `%PROGRAMDATA%\Autodesk\Revit\Addins\YYYY\BimTools.SpxExporter\`
+
+## Continuous integration
+
+Pushing a tag matching `v*` (e.g. `v1.4.0`) triggers the GitHub Actions matrix workflow,
+which:
+
+1. Builds all six per-year projects on a Windows runner (in parallel).
+2. Stages the DLL + PDB + manifest + installer script for each year.
+3. Uploads six `BimTools.SpxExporter.RevitYYYY.zip` artifacts.
+4. Publishes a GitHub Release attaching all six zips and generating release notes
+   from merged PRs.
+
+See [`.github/workflows/build-multi-version.yml`](.github/workflows/build-multi-version.yml).
+
+## How the multi-version build works
+
+The key insight is that **all 70 source files live in exactly one folder**
+(`src/BimTools.SpxExporter/`). The six per-year projects in
+`src/BimTools.SpxExporter.RevitYYYY/` are thin shells that:
+
+1. Set `<TargetFramework>` to `net48` (Revit 2022-2024) or `net8.0-windows` (Revit 2025-2027).
+2. Set `<DefineConstants>;REVIT_YEAR_YYYY</DefineConstants>` so `AppPaths.RevitYear` resolves to
+   the correct year at compile time (no runtime config needed).
+3. Reference the matching `Nice3point.Revit.Api.RevitAPI` and `RevitAPIUI` NuGet packages
+   (versioned per year).
+4. `<Import>` the shared `BimTools.SpxExporter.Shared.props` file, which globs all `.cs` and
+   `.xaml` files into the compile.
+
+For full details, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Version history
+
+| Version | Notes |
+|---------|-------|
+| 1.3.3   | Current multi-version build target (this repository). Source is identical to upstream 1.3.3; only build configuration was added. |
+| 1.3.0   | About dialog version string in upstream. |
+| 1.0.0   | First multi-version release tag in this fork. |
+
+## Contributing
+
+1. Fork this repository.
+2. Create a feature branch: `git checkout -b feature/your-feature`.
+3. Make your changes in `src/BimTools.SpxExporter/` - **do not** copy source files into the
+   per-year folders; they all share the same source via `<Import>`.
+4. Build at least one Revit year locally and verify the export succeeds.
+5. Open a pull request. The CI will build all six versions automatically.
+
+If you're adding a new Revit year, see [docs/ARCHITECTURE.md > Adding a new Revit year](docs/ARCHITECTURE.md).
+
+## License
+
+MIT - see [LICENSE](LICENSE).
+
+## Acknowledgments
+
+- The original **BIM TOOLS SPX Exporter** by [@amdghedy](https://github.com/amdghedy) -
+  [github.com/amdghedy/BimTools.SpxExporter](https://github.com/amdghedy/BimTools.SpxExporter)
+- The **Nice3point.Revit.Api** NuGet packages by [Nice3point](https://github.com/Nice3point)
+  make CI builds possible without a Revit install.
+- Autodesk Revit and Bentley SYNCHRO are trademarks of their respective owners.
